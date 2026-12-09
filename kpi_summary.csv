@@ -1,0 +1,29 @@
+
+"kpi_summary.csv": """
+SELECT
+    (
+        SELECT ROUND(
+            100.0 * SUM(within_sla) / COUNT(*), 2
+        )
+        FROM orders
+        WHERE status = 'Delivered'
+    ) AS overall_compliance_pct,
+
+    (
+        SELECT ROUND(
+            100.0 * SUM(within_sla) / COUNT(*), 2
+        )
+        FROM orders
+        WHERE status = 'Delivered'
+          AND order_date BETWEEN '2026-10-05' AND '2026-10-11'
+    ) AS first_7_days_pct,
+
+    (
+        SELECT ROUND(
+            100.0 * SUM(within_sla) / COUNT(*), 2
+        )
+        FROM orders
+        WHERE status = 'Delivered'
+          AND order_date BETWEEN '2026-10-26' AND '2026-11-01'
+    ) AS last_7_days_pct;
+""",

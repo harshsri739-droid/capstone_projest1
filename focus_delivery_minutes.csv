@@ -1,0 +1,60 @@
+
+"focus_delivery_minutes.csv": """
+WITH cell_performance AS (
+    SELECT
+        d.city,
+        d.cluster,
+        h.band,
+        ROUND(
+            100.0 * SUM(o.within_sla) / COUNT(*), 2
+        ) AS compliance_pct
+    FROM orders o
+    INNER JOIN dark_stores d
+        ON o.store_id = d.store_id
+    INNER JOIN hour_bands h
+        ON STRFTIME('%H', o.order_ts) = h.hour_text
+    WHERE o.status = 'Delivered'
+    GROUP BY d.city, d.cluster, h.band
+    HAVING COUNT(*) >= 150
+),
+ranked_cells AS (
+    SELECT *,
+        RANK() OVER (
+            PARTITION BY city ORDER BY compliance_pct ASC
+        ) AS rank_in_city,
+        RANK() OVER (
+            ORDER BY compliance_pct ASC
+        ) AS rank_overall
+    FROM cell_performance
+),
+focus_cells AS (
+    SELECT city, cluster, band
+    FROM ranked_cells
+    WHERE rank_in_city = 1
+
+    UNION
+
+    SELECT city, cluster, band
+    FROM ranked_cells
+    WHERE rank_overall = (
+        SELECT MAX(rank_overall) FROM ranked_cells
+    )
+)
+SELECT
+    o.order_id,
+    d.city,
+    d.cluster,
+    h.band,
+    o.delivery_minutes
+FROM orders o
+INNER JOIN dark_stores d
+    ON o.store_id = d.store_id
+INNER JOIN hour_bands h
+    ON STRFTIME('%H', o.order_ts) = h.hour_text
+INNER JOIN focus_cells f
+    ON d.city = f.city
+    AND d.cluster = f.cluster
+    AND h.band = f.band
+WHERE o.status = 'Delivered'
+ORDER BY d.cluster, h.band, o.order_id;
+""",
